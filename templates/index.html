@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maps Scraper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+    .log-box { scrollbar-width: thin; scrollbar-color: #4B5563 transparent; }
+    .log-box::-webkit-scrollbar { width: 4px; }
+    .log-box::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 4px; }
+    @keyframes pulse-bar { 0%,100%{opacity:1} 50%{opacity:.5} }
+    .bar-animate { animation: pulse-bar 1.5s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 px-6 py-4 flex items-center gap-3">
+    <div class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center text-gray-950 font-bold text-sm">M</div>
+    <span class="font-semibold text-lg tracking-tight">Maps Scraper</span>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-8">
+
+    <!-- Form Card -->
+    <section class="bg-gray-900 rounded-2xl p-6 border border-gray-800 space-y-5">
+      <h2 class="font-semibold text-gray-200">Konfigurasi Pencarian</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Keyword -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-gray-400 uppercase tracking-wide">Kata Kunci</label>
+          <input id="keyword" type="text" value="Cafe"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition"
+            placeholder="cth: Cafe, Restoran, Hotel" />
+        </div>
+
+        <!-- Lokasi -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-gray-400 uppercase tracking-wide">Lokasi</label>
+          <input id="lokasi" type="text" value="Purwakarta"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition"
+            placeholder="cth: Purwakarta, Jakarta, Bandung" />
+        </div>
+
+        <!-- Jumlah -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-gray-400 uppercase tracking-wide">Jumlah Hasil</label>
+          <div class="flex items-center gap-3">
+            <input id="max_results" type="range" min="1" max="20" value="10"
+              class="flex-1 accent-green-500 cursor-pointer"
+              oninput="document.getElementById('hasil_val').textContent = this.value" />
+            <span id="hasil_val" class="text-sm font-semibold text-green-400 w-6 text-center">10</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-scrape" onclick="mulaiScraping()"
+        class="w-full md:w-auto bg-green-500 hover:bg-green-400 active:bg-green-600 text-gray-950 font-semibold px-6 py-2.5 rounded-lg text-sm transition flex items-center gap-2 justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        Mulai Scraping
+      </button>
+    </section>
+
+    <!-- Progress Card -->
+    <section id="section-progress" class="hidden bg-gray-900 rounded-2xl p-6 border border-gray-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-gray-200">Progress</h2>
+        <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-yellow-500/20 text-yellow-400 font-medium">Berjalan...</span>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="w-full bg-gray-800 rounded-full h-1.5">
+        <div id="progress-bar" class="bg-green-500 h-1.5 rounded-full bar-animate transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <!-- Log -->
+      <div id="log-box" class="log-box bg-gray-950 rounded-lg p-4 h-40 overflow-y-auto font-mono text-xs text-gray-400 space-y-1">
+        <p class="text-gray-600">Menunggu proses dimulai...</p>
+      </div>
+    </section>
+
+    <!-- Results Card -->
+    <section id="section-results" class="hidden bg-gray-900 rounded-2xl border border-gray-800">
+      <div class="p-6 flex items-center justify-between border-b border-gray-800">
+        <div>
+          <h2 class="font-semibold text-gray-200">Hasil Scraping</h2>
+          <p id="result-count" class="text-xs text-gray-500 mt-0.5"></p>
+        </div>
+        <button id="btn-download" onclick="downloadCSV()"
+          class="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-medium px-4 py-2 rounded-lg transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Download CSV
+        </button>
+      </div>
+
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-gray-800">
+              <th class="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">#</th>
+              <th class="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Nama</th>
+              <th class="px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">
+                <button onclick="toggleSort()" class="flex items-center gap-1.5 hover:text-gray-300 transition group">
+                  Rating
+                  <span id="sort-icon" class="text-green-400 text-base leading-none">↓</span>
+                  <span class="text-gray-600 text-xs font-normal normal-case">(klik sort)</span>
+                </button>
+              </th>
+              <th class="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Telepon</th>
+              <th class="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Alamat</th>
+              <th class="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Website</th>
+              <th class="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Link</th>
+            </tr>
+          </thead>
+          <tbody id="result-body" class="divide-y divide-gray-800/50"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let csvFilename = null;
+    let totalTarget = 0;
+    let totalDone = 0;
+    let allData = [];          // simpan semua data mentah
+    let sortAsc = false;       // default: rating tertinggi dulu
+
+    function mulaiScraping() {
+      const keyword = document.getElementById('keyword').value.trim();
+      const lokasi = document.getElementById('lokasi').value.trim();
+      const max_results = parseInt(document.getElementById('max_results').value);
+
+      if (!keyword || !lokasi) {
+        alert('Kata kunci dan lokasi wajib diisi.');
+        return;
+      }
+
+      // Reset UI
+      csvFilename = null;
+      totalDone = 0;
+      totalTarget = max_results;
+      allData = [];
+      sortAsc = false;
+      document.getElementById('result-body').innerHTML = '';
+      document.getElementById('log-box').innerHTML = '';
+      document.getElementById('progress-bar').style.width = '0%';
+      document.getElementById('progress-bar').classList.add('bar-animate');
+      document.getElementById('status-badge').textContent = 'Berjalan...';
+      document.getElementById('status-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-yellow-500/20 text-yellow-400 font-medium';
+      document.getElementById('section-progress').classList.remove('hidden');
+      document.getElementById('section-results').classList.add('hidden');
+
+      const btn = document.getElementById('btn-scrape');
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      fetch('/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyword, lokasi, max_results }),
+      })
+        .then(r => r.json())
+        .then(({ session_id, error }) => {
+          if (error) { addLog('ERROR: ' + error); return; }
+          listenProgress(session_id);
+        });
+    }
+
+    function listenProgress(session_id) {
+      const es = new EventSource(`/progress/${session_id}`);
+
+      es.onmessage = (e) => {
+        const { msg, data } = JSON.parse(e.data);
+
+        addLog(msg);
+
+        // Hitung progress dari pesan "[x/y]"
+        const match = msg.match(/\[(\d+)\/(\d+)\]/);
+        if (match) {
+          totalDone = parseInt(match[1]);
+          totalTarget = parseInt(match[2]);
+          setProgress((totalDone / totalTarget) * 100);
+        }
+
+        // Tambahkan baris tabel saat data tersedia
+        if (data && data.nama) {
+          allData.push(data);
+          renderTabel();
+        }
+
+        if (msg.startsWith('SELESAI:')) {
+          csvFilename = msg.replace('SELESAI:', '');
+          setProgress(100);
+          selesai();
+          es.close();
+        }
+
+        if (msg.startsWith('ERROR:')) {
+          gagal(msg);
+          es.close();
+        }
+      };
+
+      es.onerror = () => {
+        addLog('Koneksi terputus.');
+        es.close();
+        resetBtn();
+      };
+    }
+
+    function toRatingNum(str) {
+      return parseFloat((str || '0').replace(',', '.')) || 0;
+    }
+
+    function toUlasanNum(str) {
+      // "1.011" atau "802" → angka
+      return parseInt((str || '0').replace(/\./g, '').replace(/,/g, '')) || 0;
+    }
+
+    function toggleSort() {
+      sortAsc = !sortAsc;
+      document.getElementById('sort-icon').textContent = sortAsc ? '↑' : '↓';
+      renderTabel();
+    }
+
+    function renderTabel() {
+      const sorted = [...allData].sort((a, b) => {
+        const ra = toRatingNum(a.rating), rb = toRatingNum(b.rating);
+        if (ra !== rb) return sortAsc ? ra - rb : rb - ra;
+        // Tie-break: jumlah ulasan terbanyak
+        return toUlasanNum(b.jumlah_ulasan) - toUlasanNum(a.jumlah_ulasan);
+      });
+
+      const tbody = document.getElementById('result-body');
+      tbody.innerHTML = '';
+      sorted.forEach((d, i) => buatBaris(tbody, d, i + 1));
+
+      document.getElementById('section-results').classList.remove('hidden');
+      document.getElementById('result-count').textContent = `${allData.length} tempat ditemukan`;
+    }
+
+    function buatBaris(tbody, d, nomor) {
+      const ratingNum = toRatingNum(d.rating);
+      const ratingColor = ratingNum >= 4.7 ? 'text-green-400' : ratingNum >= 4.0 ? 'text-yellow-400' : 'text-gray-400';
+      const ulasanNum = toUlasanNum(d.jumlah_ulasan);
+      const ulasanTeks = ulasanNum > 0 ? ulasanNum.toLocaleString('id-ID') + ' ulasan' : '-';
+
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-gray-800/40 transition';
+      tr.innerHTML = `
+        <td class="px-6 py-3 text-gray-600 text-xs">${nomor}</td>
+        <td class="px-4 py-3 font-medium text-gray-100 max-w-[180px]">
+          <div class="truncate" title="${esc(d.nama)}">${esc(d.nama) || '-'}</div>
+          ${d.kategori ? `<div class="text-xs text-gray-500 mt-0.5">${esc(d.kategori)}</div>` : ''}
+        </td>
+        <td class="px-4 py-3 text-center">
+          <div class="flex flex-col items-center gap-0.5">
+            <span class="font-bold text-base ${ratingColor}">${d.rating || '-'}</span>
+            <span class="text-gray-500 text-xs">${ulasanTeks}</span>
+          </div>
+        </td>
+        <td class="px-4 py-3 text-gray-300 text-xs whitespace-nowrap">${esc(d.telepon) || '-'}</td>
+        <td class="px-4 py-3 text-gray-400 text-xs max-w-[220px]">
+          <div class="truncate" title="${esc(d.alamat)}">${esc(d.alamat) || '-'}</div>
+        </td>
+        <td class="px-4 py-3 text-xs">
+          ${d.website
+            ? `<a href="https://${esc(d.website)}" target="_blank" class="text-green-400 hover:underline truncate block max-w-[120px]">${esc(d.website)}</a>`
+            : '<span class="text-gray-600">-</span>'}
+        </td>
+        <td class="px-4 py-3">
+          ${d.url_maps
+            ? `<a href="${esc(d.url_maps)}" target="_blank" class="text-blue-400 hover:text-blue-300 text-xs">Buka Maps</a>`
+            : '-'}
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    function selesai() {
+      document.getElementById('status-badge').textContent = 'Selesai';
+      document.getElementById('status-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-green-500/20 text-green-400 font-medium';
+      document.getElementById('progress-bar').classList.remove('bar-animate');
+      resetBtn();
+    }
+
+    function gagal(msg) {
+      document.getElementById('status-badge').textContent = 'Gagal';
+      document.getElementById('status-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 font-medium';
+      document.getElementById('progress-bar').classList.remove('bar-animate');
+      resetBtn();
+    }
+
+    function setProgress(pct) {
+      document.getElementById('progress-bar').style.width = Math.min(pct, 100) + '%';
+    }
+
+    function addLog(msg) {
+      const box = document.getElementById('log-box');
+      const p = document.createElement('p');
+      const isOk = msg.startsWith('OK:');
+      const isErr = msg.startsWith('ERROR:') || msg.startsWith('Gagal');
+      const isDone = msg.startsWith('SELESAI:');
+      p.className = isOk ? 'text-green-400' : isErr ? 'text-red-400' : isDone ? 'text-green-300 font-semibold' : 'text-gray-400';
+      p.textContent = '> ' + msg;
+      box.appendChild(p);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function resetBtn() {
+      const btn = document.getElementById('btn-scrape');
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+
+    function downloadCSV() {
+      if (!csvFilename) return;
+      window.location.href = `/download/${encodeURIComponent(csvFilename)}`;
+    }
+
+    function esc(str) {
+      if (!str) return '';
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+  </script>
+</body>
+</html>
